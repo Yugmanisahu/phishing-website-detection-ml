@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phishing Website Detection | ML URL Inspector</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <p class="eyebrow">Python &bull; Scikit-Learn &bull; 18 Lexical URL Features</p>
+      <h1>Phishing Website Detection</h1>
+      <p class="subtitle">
+        Inspect any URL offline using an ensemble machine learning pipeline trained on structural,
+        domain, keyword, and entropy signals.
+      </p>
+    </header>
+
+    <section class="card">
+      <form method="post" action="{{ url_for('analyze') }}" class="url-form">
+        <label for="url-input" class="sr-only">URL to inspect</label>
+        <input
+          id="url-input"
+          name="url"
+          type="text"
+          value="{{ url_input }}"
+          placeholder="e.g., https://github.com or http://paypal-secure-verify.xyz/login"
+          required
+          autocomplete="off"
+        >
+        <button type="submit">Analyze URL</button>
+      </form>
+
+      <div class="examples">
+        <span>Quick examples:</span>
+        <button type="button" class="chip" data-url="https://docs.python.org/3/library/">Legit: docs.python.org</button>
+        <button type="button" class="chip" data-url="http://paypal-verify-account.xyz/login?session=a82fd9">Phishing: spoofed TLD</button>
+        <button type="button" class="chip" data-url="http://185.44.91.12/hdfc/banking/update.html">Phishing: raw IP</button>
+      </div>
+
+      {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+      {% endif %}
+
+      {% if result %}
+      <div class="result-panel {{ 'result-danger' if result.is_phishing else 'result-safe' }}">
+        <div class="result-header">
+          <div>
+            <span class="badge">{{ result.prediction | upper }}</span>
+            <span class="risk">Risk Level: <strong>{{ result.risk_level }}</strong></span>
+          </div>
+          <div class="score">
+            {{ '%.1f' % (result.phishing_probability * 100) }}% phishing probability
+          </div>
+        </div>
+        <p class="analyzed-url">Analyzed: <code>{{ result.url }}</code></p>
+        <div class="bar-track">
+          <div class="bar-fill" style="width: {{ (result.phishing_probability * 100) | round(1) }}%;"></div>
+        </div>
+
+        <div class="details-grid">
+          <div>
+            <h3>Detected Risk Signals</h3>
+            {% if result.risk_signals %}
+              <ul>
+                {% for sig in result.risk_signals %}
+                  <li>{{ sig }}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="muted">No high-risk lexical signals triggered.</p>
+            {% endif %}
+          </div>
+          <div>
+            <h3>Model Info</h3>
+            <p class="muted">Classifier: <strong>{{ result.model_name }}</strong></p>
+            <p class="muted">Confidence: <strong>{{ '%.1f' % (result.confidence * 100) }}%</strong></p>
+            <p class="muted">Features evaluated: <strong>{{ result.features | length }}</strong></p>
+          </div>
+        </div>
+
+        <details class="features-box">
+          <summary>View extracted feature values ({{ result.features | length }})</summary>
+          <table>
+            <thead>
+              <tr><th>Feature</th><th>Value</th></tr>
+            </thead>
+            <tbody>
+              {% for name, val in result.features.items() %}
+              <tr><td><code>{{ name }}</code></td><td>{{ val }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+      </div>
+      {% endif %}
+    </section>
+
+    {% if metrics and metrics.results %}
+    <section class="card">
+      <h2>Model Benchmark Summary</h2>
+      <p class="muted">
+        Evaluated on {{ metrics.test_samples }} holdout samples (out of {{ metrics.total_samples }} total URLs)
+        using {{ metrics.num_features }} extracted features. Active model: <strong>{{ metrics.best_model }}</strong>.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Accuracy</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1 Score</th>
+              <th>ROC-AUC</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for name, m in metrics.results.items() %}
+            <tr class="{{ 'highlight-row' if name == metrics.best_model else '' }}">
+              <td>{{ name }}{% if name == metrics.best_model %} &#9733;{% endif %}</td>
+              <td>{{ '%.4f' % m.accuracy }}</td>
+              <td>{{ '%.4f' % m.precision }}</td>
+              <td>{{ '%.4f' % m.recall }}</td>
+              <td>{{ '%.4f' % m.f1_score }}</td>
+              <td>{{ '%.4f' % m.roc_auc }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <footer class="footer">
+      Built by Yugmani Sahu &bull; REST API: <code>POST /api/predict</code> &bull; Health: <code>GET /api/health</code>
+    </footer>
+  </main>
+
+  <script>
+    document.querySelectorAll('.chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('url-input').value = btn.dataset.url;
+      });
+    });
+  </script>
+</body>
+</html>
